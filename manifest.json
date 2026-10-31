@@ -1,15 +1,16 @@
 {
   "schemaVersion": 1,
   "id": "stewartjarod.hex",
-  "name": "Hex",
+  "name": "Hex dot wave",
   "version": "0.0.0",
   "author": "stewartjarod",
   "license": "MIT",
-  "description": "Ring the window Hex will type into with a dot wave that follows your voice",
+  "description": "While Hex is dictating, ring the window it will type into with a Braille-dot wave that follows your voice.",
   "kinds": [
     "service"
   ],
   "entryPoints": {
     "service": "Service.qml"
-  }
+  },
+  "keepLoaded": true
 }

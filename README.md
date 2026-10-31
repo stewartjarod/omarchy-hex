@@ -1,13 +1,16 @@
-# Hex
+# Hex dot wave
 
-Ring the window Hex will type into with a dot wave that follows your voice
+While [Hex](https://github.com/anomalyco/hex) is dictating, the window it will type into gets a ring of
+Braille-grid dots that waves with your voice, so you always know where the text will land. The ring
+follows focus, fades into a soft pulse while Hex transcribes, and disappears once the text is pasted.
 
 Requires Omarchy 4.0.4 or newer (`OMARCHY_MIN_VERSION`).
 
 ## Requirements
 
-List every external dependency (packages, CLIs, accounts) and how to get it. The marketplace submission
-checklist asks you to document them.
+- [Hex](https://anoma.ly/hex/) for Linux, with `hex` on your `PATH`.
+- `bin/hex-fx` from this repo, bound to your dictation keys in place of `hex dictation …`: it runs
+  the Hex command and tells this plugin to show or hide the ring.
 
 ## Install
 
@@ -22,11 +25,6 @@ omarchy plugin add https://github.com/stewartjarod/omarchy-hex.git --enable
 omarchy plugin remove stewartjarod.hex
 ```
 
-## Settings
-
-| Setting | Default | What it does |
-|---|---|---|
-| `greeting` | `Hello` | Example setting. Replace it. |
 
 ## Where things are stored
 
@@ -51,7 +49,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 
 ## Before you publish (delete this list when done)
 
-- [ ] Replace the example widget, setting and `ExampleModel.js`
+- [x] Replace the example widget, setting and `ExampleModel.js`
 - [ ] Add a `preview.png` screenshot (use sample data; it shows your desktop otherwise)
 - [ ] Check it under a light AND a dark theme, and a square and a rounded one
 - [ ] Fill `barWidget.category` and `description` in `manifest.json`

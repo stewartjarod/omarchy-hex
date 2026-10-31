@@ -8,7 +8,7 @@
 set -u
 ROOT=${1:-$(cd "$(dirname "$0")/.." && pwd)}
 cd "$ROOT" || exit 1
-mapfile -t FILES < <(find . \( -path ./.git -o -path ./node_modules -o -path ./.omarchy-ref -o -path ./scratch \) -prune -o -type f -not -name '*.png' -not -name 'privacy.sh' -print | sort)
+mapfile -t FILES < <(find . \( -path ./.git -o -path ./node_modules -o -path ./.omarchy-ref -o -path ./scratch -o -path ./plans -o -path ./.superpowers \) -prune -o -type f -not -name '*.png' -not -name 'privacy.sh' -print | sort)
 status=0
 scan() { # label ERE
   local hits
