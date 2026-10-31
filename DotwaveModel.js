@@ -1,0 +1,101 @@
+.pragma library
+
+// Pure logic for the dot-wave ring: no QML, no Quickshell, no I/O, so `node --test` covers it
+// (tests/model.test.js). Service.qml feeds it events and reads the results.
+
+var ARMED_TIMEOUT_MS = 4000     // a start that never turns into "dictating" (refused, or a short tap)
+var DICTATING_CAP_MS = 900000   // never show the ring longer than 15 minutes
+var FADE_OUT_MS = 200
+var ATTACK_MS = 30
+var RELEASE_MS = 250
+var FALLBACK_LEVEL = 0.25       // no microphone level: still show where the text will land
+
+// Phases: hidden → armed (start sent; Hex reports "dictating" 0.4-1.5 s+ later) → dictating
+// (until the paste) → finishing (fade-out) → hidden.
+function initial() {
+  return { phase: "hidden", since: 0, seen: false, stopped: false }
+}
+
+function finish(now) {
+  return { phase: "finishing", since: now, seen: false, stopped: true }
+}
+
+function step(s, event, now) {
+  var type = event && event.type
+  if (type === "start") {
+    if (s.phase === "armed" || s.phase === "dictating") return s
+    return { phase: "armed", since: now, seen: false, stopped: false }
+  }
+  if (s.phase === "hidden") return s
+  if (s.phase === "finishing") {
+    if (now - s.since >= FADE_OUT_MS) return initial()
+    return s
+  }
+  // armed or dictating
+  if (type === "cancel") return finish(now)
+  if (type === "stop") return { phase: s.phase, since: s.since, seen: s.seen, stopped: true }
+  if (type === "status") {
+    if (event.state === null || event.state === undefined) return finish(now)
+    if (event.state === "dictating") {
+      if (s.phase === "dictating") return s
+      return { phase: "dictating", since: now, seen: true, stopped: s.stopped }
+    }
+    // Not dictating: done once Hex had been dictating, or once a stop was sent (a short tap);
+    // before either, Hex just has not caught up yet.
+    if (s.phase === "dictating" || s.stopped) return finish(now)
+    return s
+  }
+  if (type === "tick") {
+    if (s.phase === "armed" && now - s.since >= ARMED_TIMEOUT_MS) return finish(now)
+    if (s.phase === "dictating" && now - s.since >= DICTATING_CAP_MS) return finish(now)
+  }
+  return s
+}
+
+function visible(s) {
+  return s.phase !== "hidden"
+}
+
+// 0 = live wave, 1 = transcribing pulse (after a stop).
+function mode(s) {
+  return s.stopped ? 1 : 0
+}
+
+// Smooths the microphone peak: fast rise, exponential fall. A missing peak gives the fallback level.
+function envelope(prev, peak, dtMs) {
+  if (peak === null || peak === undefined || isNaN(peak)) return FALLBACK_LEVEL
+  var p = Math.max(0, Math.min(1, peak))
+  var prior = isNaN(prev) ? 0 : prev
+  if (p > prior) return prior + (p - prior) * Math.min(1, dtMs / ATTACK_MS)
+  return Math.max(p, prior * Math.exp(-dtMs / RELEASE_MS))
+}
+
+// The ring's rectangle in monitor-local logical px: the window grown by `margin` and clamped to the
+// monitor. A window that covers the whole monitor (fullscreen or edge to edge) gets the ring drawn
+// inside the screen edge instead (`inset`).
+function ringRect(win, mon, margin) {
+  var lx = win.x - mon.x
+  var ly = win.y - mon.y
+  var covers = lx <= 0 && ly <= 0 && lx + win.w >= mon.w && ly + win.h >= mon.h
+  if (win.fullscreen || covers) return { x: 0, y: 0, w: mon.w, h: mon.h, inset: true }
+  var x0 = Math.max(0, lx - margin)
+  var y0 = Math.max(0, ly - margin)
+  var x1 = Math.min(mon.w, lx + win.w + margin)
+  var y1 = Math.min(mon.h, ly + win.h + margin)
+  return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0), inset: false }
+}
+
+// The monitor holding the window's centre, or "" when none does.
+function pickMonitor(win, monitors) {
+  var cx = win.x + win.w / 2
+  var cy = win.y + win.h / 2
+  for (var i = 0; i < monitors.length; i++) {
+    var m = monitors[i]
+    if (cx >= m.x && cx < m.x + m.w && cy >= m.y && cy < m.y + m.h) return m.name
+  }
+  return ""
+}
+
+if (typeof module !== "undefined") {
+  module.exports = { initial, step, visible, mode, envelope, ringRect, pickMonitor, FADE_OUT_MS }
+}
