@@ -16,6 +16,8 @@ for u in time level fade mode pitch radius inset dpr size win accent idle qt_Opa
   grep -qw "$u" <<<"$dump" || { echo "shader: uniform '$u' missing"; status=1; }
 done
 grep -q "GLSL.*150" <<<"$dump" || { echo "shader: no GLSL 150 variant"; status=1; }
+# ShaderEffect hands colours over premultiplied: scaling rgb by alpha again darkens them.
+if grep -q "col.rgb \* a" "$ROOT/shaders/dotwave.frag"; then echo "shader: colours premultiplied twice"; status=1; fi
 # The committed .qsb must match the source it was built from.
 cmp -s "$out" "$ROOT/shaders/dotwave.frag.qsb" || { echo "shader: shaders/dotwave.frag.qsb is stale; run scripts/build-shader.sh"; status=1; }
 [ $status -eq 0 ] && echo "shader: ok"

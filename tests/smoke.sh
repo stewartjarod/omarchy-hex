@@ -81,6 +81,20 @@ if wait_for 600 layer_gone; then
 else
   fail "hex-dotwave layer still mapped after hiding"
 fi
+# A hung `hex status` must not wedge the poller: the ring gives up on it and later starts still work.
+cat > "$FAKE/hang" <<'FAKEHEX'
+#!/bin/sh
+sleep 30
+FAKEHEX
+chmod +x "$FAKE/hang"
+call useHex "$FAKE/hang" >/dev/null
+call start >/dev/null
+if wait_phase hidden 2500; then pass "a hung hex status ends the ring"; else fail "a hung hex status kept the ring (phase: $(phase))"; fi
+call useHex "$FAKE/hex" >/dev/null
+call start >/dev/null
+if wait_phase dictating 800; then pass "the next start works after a hung status"; else fail "the poller is wedged after a hung status (phase: $(phase))"; fi
+call cancel >/dev/null
+wait_phase hidden 400
 call useHex "" >/dev/null
 
 # Theme: the plugin must not be the source of colour/font warnings.

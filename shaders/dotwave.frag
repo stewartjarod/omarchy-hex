@@ -4,7 +4,7 @@
 // around the border and rises with the microphone level; the top dot of a column shrinks and fades
 // with the fractional height, so the wave reads as slopes rather than blocks. The dot look follows
 // Hex's own "Dot scope" HUD (anomalyco/hex src/rune_hud.wgsl): dot radius 0.25 + 0.17 * power^0.6
-// of the pitch, a soft halo, premultiplied output.
+// of the pitch, a soft halo, premultiplied output (colour inputs arrive premultiplied).
 //
 // Coordinates are logical px across the overlay. `win` is the window's rect inside the overlay.
 // `inset` > 0.5 grows the bars inward (always, now); otherwise outward.
@@ -102,7 +102,7 @@ void main() {
     float dotCov = 1.0 - smoothstep(r - aa, r + aa, dist);
     float halo = 0.13 * power * power * (1.0 - smoothstep(0.0, 2.0 * r, dist));
 
+    // Colour properties arrive premultiplied, so scale the whole colour once.
     vec4 col = mix(idle, accent, tint);
-    float a = clamp((dotCov + halo) * col.a * opacity * partial, 0.0, 1.0) * fade * qt_Opacity;
-    fragColor = vec4(col.rgb * a, a);
+    fragColor = col * (clamp((dotCov + halo) * opacity * partial, 0.0, 1.0) * fade * qt_Opacity);
 }

@@ -168,3 +168,22 @@ test("pickMonitor: the monitor holding the window centre", () => {
   assert.equal(M.pickMonitor({ x: 2900, y: 100, w: 300, h: 400 }, [DP3, HDMI]), "DP-3")
   assert.equal(M.pickMonitor({ x: 9000, y: 9000, w: 10, h: 10 }, [DP3, HDMI]), "")
 })
+
+test("isFullscreen: only real fullscreen (2), not maximized (1)", () => {
+  assert.equal(M.isFullscreen({ fullscreen: 0 }), false)
+  assert.equal(M.isFullscreen({ fullscreen: 1 }), false)
+  assert.equal(M.isFullscreen({ fullscreen: 2 }), true)
+  assert.equal(M.isFullscreen({ fullscreen: 3 }), true)
+  assert.equal(M.isFullscreen({}), false)
+})
+
+test("focusedClient: the active toplevel when known, else history 0 on a visible workspace", () => {
+  const a = { at: [0, 0], size: [10, 10], focusHistoryID: 3, workspace: { id: 101 } }
+  const b = { at: [5, 5], size: [10, 10], focusHistoryID: 0, workspace: { id: 202 } }
+  const c = { at: [5, 5], size: [10, 10], focusHistoryID: 0, workspace: { id: 101 } }
+  assert.equal(M.focusedClient(a, [b], [101]), a)
+  assert.equal(M.focusedClient(null, [a, c], [101, 201]), c)
+  // History 0 sits on a hidden workspace (focus moved to an empty one): no ring.
+  assert.equal(M.focusedClient(null, [a, b], [101, 201]), null)
+  assert.equal(M.focusedClient({}, [], [101]), null)
+})

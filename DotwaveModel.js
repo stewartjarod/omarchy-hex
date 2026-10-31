@@ -90,6 +90,25 @@ function winInRing(win, mon, ring) {
   return { x: win.x - mon.x - ring.x, y: win.y - mon.y - ring.y, w: win.w, h: win.h }
 }
 
+// Hyprland's fullscreen field: 0 none, 1 maximized, 2 fullscreen. A maximized window keeps the bar, so
+// only real fullscreen fills the monitor.
+function isFullscreen(ipc) {
+  return (ipc && ipc.fullscreen || 0) >= 2
+}
+
+// The focused window's Hyprland data. `active` is Quickshell's activeToplevel data, which stays empty
+// after a shell restart until focus changes; then use the client first in focus history, but only if
+// its workspace is showing (focus may have moved to an empty workspace).
+function focusedClient(active, clients, visibleWorkspaceIds) {
+  if (active && active.at && active.size) return active
+  for (var i = 0; i < clients.length; i++) {
+    var c = clients[i]
+    if (c && c.focusHistoryID === 0 && c.at && c.size && c.workspace
+        && visibleWorkspaceIds.indexOf(c.workspace.id) !== -1) return c
+  }
+  return null
+}
+
 // The monitor holding the window's centre, or "" when none does.
 function pickMonitor(win, monitors) {
   var cx = win.x + win.w / 2
@@ -102,5 +121,5 @@ function pickMonitor(win, monitors) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { initial, step, visible, mode, envelope, ringRect, winInRing, pickMonitor, FADE_OUT_MS }
+  module.exports = { initial, step, visible, mode, envelope, ringRect, winInRing, isFullscreen, focusedClient, pickMonitor, FADE_OUT_MS }
 }
