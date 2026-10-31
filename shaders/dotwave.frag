@@ -1,7 +1,8 @@
 #version 440
-// The dot-wave ring: an EQ of Braille dots growing inward from the edges of the window Hex will type
-// into. Each Braille cell along the edge is one bar; bar heights, in whole dots, follow a repeating
-// wave that travels around the border, and rise with the microphone level. The dot look follows
+// The dot-wave ring: an EQ of dots growing inward from the edges of the window Hex will type into.
+// Each column of dots along the edge has its own height from a smooth repeating wave that travels
+// around the border and rises with the microphone level; the top dot of a column shrinks and fades
+// with the fractional height, so the wave reads as slopes rather than blocks. The dot look follows
 // Hex's own "Dot scope" HUD (anomalyco/hex src/rune_hud.wgsl): dot radius 0.25 + 0.17 * power^0.6
 // of the pitch, a soft halo, premultiplied output.
 //
@@ -48,11 +49,11 @@ float along(vec2 q) {
     return 2.0 * w + h + (h - l.y);
 }
 
-// Repeating EQ shape for the bar at border position s: 0..1.
-float eq(float s, float cellLen) {
-    float b = floor(s / cellLen);                    // bar index along the border
-    float a = 0.5 + 0.5 * sin(TAU * (b / 14.0 - time * 0.55));
-    float c = 0.5 + 0.5 * sin(TAU * (b / 5.0 + time * 0.9));
+// Repeating EQ shape at border position s (logical px): 0..1, smooth along the border so neighbouring
+// columns of dots form slopes rather than steps.
+float eq(float s, float pl) {
+    float a = 0.5 + 0.5 * sin(TAU * (s / (26.0 * pl) - time * 0.55));
+    float c = 0.5 + 0.5 * sin(TAU * (s / (11.0 * pl) + time * 0.9));
     return clamp(0.7 * a + 0.3 * c, 0.0, 1.0);
 }
 
@@ -60,13 +61,8 @@ void main() {
     vec2 p = qt_TexCoord0 * size;
     float pl = pitch / max(dpr, 0.5);           // pitch in logical px
 
-    // Nearest dot on a Braille lattice: cells of 2 x 4 dots, one empty pitch between cells.
-    vec2 period = vec2(3.0, 5.0) * pl;
-    vec2 cell = floor(p / period);
-    vec2 local = p - cell * period;
-    vec2 slot = clamp(floor(local / pl), vec2(0.0), vec2(1.0, 3.0));
-    vec2 c = cell * period + (slot + 0.5) * pl;
-    vec2 cellCentre = cell * period + vec2(1.0, 2.0) * pl;
+    // Nearest dot on an even grid.
+    vec2 c = (floor(p / pl) + 0.5) * pl;
 
     // How far the dot sits in from the window edge.
     vec2 centre = win.xy + win.zw * 0.5;
@@ -74,41 +70,39 @@ void main() {
     if (inset > 0.5) d = -d;
     if (d < 0.0) { fragColor = vec4(0.0); return; }
 
-    // The bar this dot belongs to: one per Braille cell along the border.
-    float s = along(cellCentre);
-    float onSide = (min(cellCentre.x - win.x, win.x + win.z - cellCentre.x)
-                    < min(cellCentre.y - win.y, win.y + win.w - cellCentre.y)) ? 1.0 : 0.0;
-    float cellLen = mix(period.x, period.y, onSide);  // cells run 3 pitches along top/bottom, 5 down the sides
-    float shape = eq(s, cellLen);
+    // Each column of dots has its own height (in dots, fractional) from the wave at its position.
+    float shape = eq(along(c), pl);
 
     float lv = smoothstep(0.1, 0.6, level);           // ignore room noise
-    float rows;                                        // bar height in dots
+    float rows;                                        // column height in dots
     float power;
     if (mode < 0.5) {
-        rows = 1.0 + floor(0.9 * shape + lv * 3.4 * shape + 0.5 * lv);
+        rows = 0.8 + 1.2 * shape + lv * 4.0 * shape;
         power = 0.3 + 0.7 * (0.35 * shape + 0.65 * lv * shape);
     } else {
         float pulse = 0.5 + 0.5 * sin(time * 6.0);
-        rows = 1.0 + floor(1.5 * pulse * (0.5 + 0.5 * shape) + 0.5);
+        rows = 1.0 + 1.2 * pulse * (0.5 + 0.5 * shape);
         power = 0.3 + 0.25 * pulse;
     }
-    float k = floor(d / pl);                           // which dot in the bar, 0 = at the edge
-    if (k >= rows) { fragColor = vec4(0.0); return; }
+    float k = floor(d / pl);                           // which dot in the column, 0 = at the edge
+    if (k >= ceil(rows)) { fragColor = vec4(0.0); return; }
+    float partial = clamp(rows - k, 0.0, 1.0);         // the top dot shrinks and fades with the slope
+
     // Colour by height: each bar fades from nearly transparent at the window edge to solid at its
     // tip, and taller bars (the peaks) are stronger than short ones.
-    float tip = (k + 1.0) / rows;                       // 1 at the tip of the bar
+    float tip = clamp((k + 1.0) / max(rows, 1.0), 0.0, 1.0); // 1 at the tip of the column
     float strength = clamp(0.3 + 0.7 * (rows - 1.0) / 4.0, 0.0, 1.0);
     power = clamp(power * (0.55 + 0.45 * tip), 0.0, 1.0);
     float tint = clamp(pow(tip, 1.2) * (0.35 + 0.65 * strength) * 1.15, 0.0, 1.0);
     float opacity = mix(0.15, 1.0, pow(tip, 1.4)) * mix(0.5, 1.0, strength);
 
-    float r = pl * (0.25 + 0.17 * pow(power, 0.6));
+    float r = pl * (0.25 + 0.17 * pow(power, 0.6)) * mix(0.45, 1.0, partial);
     float dist = length(p - c);
     float aa = 0.75 / max(dpr, 0.5);
     float dotCov = 1.0 - smoothstep(r - aa, r + aa, dist);
     float halo = 0.13 * power * power * (1.0 - smoothstep(0.0, 2.0 * r, dist));
 
     vec4 col = mix(idle, accent, tint);
-    float a = clamp((dotCov + halo) * col.a * opacity, 0.0, 1.0) * fade * qt_Opacity;
+    float a = clamp((dotCov + halo) * col.a * opacity * partial, 0.0, 1.0) * fade * qt_Opacity;
     fragColor = vec4(col.rgb * a, a);
 }
