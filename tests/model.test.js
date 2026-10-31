@@ -134,30 +134,33 @@ test("envelope: fast attack, 250 ms exponential release, fallback level", () => 
 const DP3 = { name: "DP-3", x: 0, y: 0, w: 3072, h: 1728 }
 const HDMI = { name: "HDMI-A-1", x: 3072, y: 0, w: 1920, h: 1080 }
 
-test("ringRect: window plus margin, monitor-local", () => {
-  assert.deepEqual(M.ringRect({ x: 100, y: 50, w: 800, h: 600, fullscreen: false }, DP3, 14),
-    { x: 86, y: 36, w: 828, h: 628, inset: false })
+test("ringRect: the window itself, monitor-local, band drawn inside", () => {
+  assert.deepEqual(M.ringRect({ x: 100, y: 50, w: 800, h: 600, fullscreen: false }, DP3),
+    { x: 100, y: 50, w: 800, h: 600 })
 })
 
 test("ringRect: clamped to the monitor", () => {
-  const r = M.ringRect({ x: -40, y: 1700, w: 400, h: 300, fullscreen: false }, DP3, 14)
-  assert.equal(r.x, 0)
-  assert.equal(r.y, 1686)
-  assert.equal(r.x + r.w, 374)
-  assert.equal(r.y + r.h, 1728)
-  assert.equal(r.inset, false)
+  assert.deepEqual(M.ringRect({ x: -40, y: 1700, w: 400, h: 300, fullscreen: false }, DP3),
+    { x: 0, y: 1700, w: 360, h: 28 })
 })
 
-test("ringRect: a window filling the monitor is drawn inset", () => {
-  assert.deepEqual(M.ringRect({ x: 0, y: 0, w: 3072, h: 1728, fullscreen: true }, DP3, 14),
-    { x: 0, y: 0, w: 3072, h: 1728, inset: true })
-  assert.deepEqual(M.ringRect({ x: 3072, y: 0, w: 1920, h: 1080, fullscreen: false }, HDMI, 14),
-    { x: 0, y: 0, w: 1920, h: 1080, inset: true })
+test("ringRect: fullscreen fills the monitor", () => {
+  assert.deepEqual(M.ringRect({ x: 0, y: 0, w: 3072, h: 1728, fullscreen: true }, DP3),
+    { x: 0, y: 0, w: 3072, h: 1728 })
 })
 
-test("ringRect: coordinates are local to the second monitor", () => {
-  assert.deepEqual(M.ringRect({ x: 3200, y: 100, w: 600, h: 400, fullscreen: false }, HDMI, 14),
-    { x: 114, y: 86, w: 628, h: 428, inset: false })
+test("ringRect: coordinates are local to a monitor with offsets", () => {
+  const hdmi = { name: "HDMI-A-1", x: 3072, y: 1098, w: 1920, h: 1080 }
+  assert.deepEqual(M.ringRect({ x: 3200, y: 1198, w: 600, h: 400, fullscreen: false }, hdmi),
+    { x: 128, y: 100, w: 600, h: 400 })
+})
+
+test("winInRing: the window's rect inside the ring, even when clamped", () => {
+  const w = { x: -40, y: 1700, w: 400, h: 300, fullscreen: false }
+  const r = M.ringRect(w, DP3)
+  assert.deepEqual(M.winInRing(w, DP3, r), { x: -40, y: 0, w: 400, h: 300 })
+  const v = { x: 100, y: 50, w: 800, h: 600, fullscreen: false }
+  assert.deepEqual(M.winInRing(v, DP3, M.ringRect(v, DP3)), { x: 0, y: 0, w: 800, h: 600 })
 })
 
 test("pickMonitor: the monitor holding the window centre", () => {

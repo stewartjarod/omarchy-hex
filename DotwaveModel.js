@@ -70,19 +70,24 @@ function envelope(prev, peak, dtMs) {
   return Math.max(p, prior * Math.exp(-dtMs / RELEASE_MS))
 }
 
-// The ring's rectangle in monitor-local logical px: the window grown by `margin` and clamped to the
-// monitor. A window that covers the whole monitor (fullscreen or edge to edge) gets the ring drawn
-// inside the screen edge instead (`inset`).
-function ringRect(win, mon, margin) {
+// The ring's rectangle in monitor-local logical px: the window itself, clamped to the monitor (the
+// dots grow inward from the window's edges). A fullscreen window fills the monitor.
+function ringRect(win, mon) {
+  if (win.fullscreen) return { x: 0, y: 0, w: mon.w, h: mon.h }
   var lx = win.x - mon.x
   var ly = win.y - mon.y
-  var covers = lx <= 0 && ly <= 0 && lx + win.w >= mon.w && ly + win.h >= mon.h
-  if (win.fullscreen || covers) return { x: 0, y: 0, w: mon.w, h: mon.h, inset: true }
-  var x0 = Math.max(0, lx - margin)
-  var y0 = Math.max(0, ly - margin)
-  var x1 = Math.min(mon.w, lx + win.w + margin)
-  var y1 = Math.min(mon.h, ly + win.h + margin)
-  return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0), inset: false }
+  var x0 = Math.max(0, lx)
+  var y0 = Math.max(0, ly)
+  var x1 = Math.min(mon.w, lx + win.w)
+  var y1 = Math.min(mon.h, ly + win.h)
+  return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) }
+}
+
+// The window's own rect inside the ring rect: equal to it unless the ring was clamped, so a window
+// partly off-screen keeps its real edges (the off-screen part of the band is simply not drawn).
+function winInRing(win, mon, ring) {
+  if (win.fullscreen) return { x: 0, y: 0, w: ring.w, h: ring.h }
+  return { x: win.x - mon.x - ring.x, y: win.y - mon.y - ring.y, w: win.w, h: win.h }
 }
 
 // The monitor holding the window's centre, or "" when none does.
@@ -97,5 +102,5 @@ function pickMonitor(win, monitors) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { initial, step, visible, mode, envelope, ringRect, pickMonitor, FADE_OUT_MS }
+  module.exports = { initial, step, visible, mode, envelope, ringRect, winInRing, pickMonitor, FADE_OUT_MS }
 }

@@ -18,10 +18,9 @@ Item {
   readonly property bool loaded: Model.visible(state)   // keeps the overlay through the fade-out
   readonly property int mode: Model.mode(state)
   property real level: 0
-  property var rect: null          // monitor-local {x, y, w, h, inset} or null
+  property var rect: null          // monitor-local {x, y, w, h} or null (the focused window, clamped)
   property var win: null           // the window inside rect: {x, y, w, h}
   property string monitorName: ""
-  readonly property int margin: 14
 
   // ---- hex binary: `useHex(path)` swaps it for tests ------------------------
   property string hexOverride: ""
@@ -131,10 +130,9 @@ Item {
     var mon = null
     for (var i = 0; i < mons.length; i++) if (mons[i].name === name) mon = mons[i]
     if (!mon) { rect = null; win = null; monitorName = ""; return }
-    var r = Model.ringRect(w, mon, margin)
+    var r = Model.ringRect(w, mon)
     rect = r
-    win = r.inset ? { x: 0, y: 0, w: r.w, h: r.h }
-                  : { x: w.x - mon.x - r.x, y: w.y - mon.y - r.y, w: w.w, h: w.h }
+    win = Model.winInRing(w, mon, r)
     monitorName = name
   }
 
