@@ -41,6 +41,40 @@ if grep -q '"service"' "$(dirname "$0")/../manifest.json"; then
   fi
 fi
 
+# ---- dot-wave state, driven by a fake `hex` (useHex swaps the binary at runtime; "" restores it)
+call() { timeout 40 quickshell ipc -p "$SHELL_DIR" call "$ID" "$@" 2>/dev/null; }
+phase() { call status | jq -r '.phase' 2>/dev/null; }
+wait_phase() {  # wait_phase <phase> <ms>
+  local want=$1 deadline=$(( $(date +%s%3N) + $2 ))
+  while [ "$(date +%s%3N)" -lt "$deadline" ]; do [ "$(phase)" = "$want" ] && return 0; sleep 0.05; done
+  return 1
+}
+FAKE=$(mktemp -d) || exit 1
+trap 'call useHex "" >/dev/null; find "${FAKE:?}" -mindepth 1 -delete; rmdir "$FAKE"' EXIT
+cat > "$FAKE/hex" <<'FAKEHEX'
+#!/bin/sh
+echo '{"desktop":{"activity":{"state":"dictating"}}}'
+FAKEHEX
+chmod +x "$FAKE/hex"
+call useHex "$FAKE/hex" >/dev/null
+call start >/dev/null
+if wait_phase dictating 500; then pass "start shows the ring and follows hex status to dictating"; else fail "start did not reach dictating (phase: $(phase))"; fi
+if [ "$(call status | jq -r '.monitor')" != "" ]; then pass "the ring is placed on a monitor"; else fail "no monitor for the ring (is a window focused?)"; fi
+if [ "$(hyprctl layers -j | jq '[.. | objects | select(.namespace? == "hex-dotwave")] | length')" -ge 1 ]; then
+  pass "the hex-dotwave layer is mapped"
+else
+  fail "no hex-dotwave layer while showing"
+fi
+call cancel >/dev/null
+if wait_phase hidden 400; then pass "cancel hides the ring within 400 ms"; else fail "cancel did not hide the ring (phase: $(phase))"; fi
+sleep 0.3
+if [ "$(hyprctl layers -j | jq '[.. | objects | select(.namespace? == "hex-dotwave")] | length')" -eq 0 ]; then
+  pass "the hex-dotwave layer is unmapped after hiding"
+else
+  fail "hex-dotwave layer still mapped after hiding"
+fi
+call useHex "" >/dev/null
+
 # Theme: the plugin must not be the source of colour/font warnings.
 if journalctl --user -b --no-pager 2>/dev/null | grep -i "$ID" | grep -Ei 'is not a type|ReferenceError|TypeError|Unable to assign|undefined' | head -n 5 | grep -q .; then
   fail "shell log has QML errors mentioning $ID (journalctl --user -b | grep $ID)"
