@@ -77,7 +77,7 @@ void main() {
     float rows;                                        // column height in dots
     float power;
     if (mode < 0.5) {
-        rows = 0.8 + 1.2 * shape + lv * 4.0 * shape;
+        rows = 0.8 + 1.0 * shape + lv * 2.2 * shape;
         power = 0.3 + 0.7 * (0.35 * shape + 0.65 * lv * shape);
     } else {
         float pulse = 0.5 + 0.5 * sin(time * 6.0);
@@ -91,7 +91,7 @@ void main() {
     // Colour by height: each bar fades from nearly transparent at the window edge to solid at its
     // tip, and taller bars (the peaks) are stronger than short ones.
     float tip = clamp((k + 1.0) / max(rows, 1.0), 0.0, 1.0); // 1 at the tip of the column
-    float strength = clamp(0.3 + 0.7 * (rows - 1.0) / 4.0, 0.0, 1.0);
+    float strength = clamp(0.3 + 0.7 * (rows - 1.0) / 2.6, 0.0, 1.0);
     power = clamp(power * (0.55 + 0.45 * tip), 0.0, 1.0);
     float tint = clamp(pow(tip, 1.2) * (0.35 + 0.65 * strength) * 1.15, 0.0, 1.0);
     float opacity = mix(0.15, 1.0, pow(tip, 1.4)) * mix(0.5, 1.0, strength);
