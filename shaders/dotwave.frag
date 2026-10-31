@@ -94,9 +94,13 @@ void main() {
     }
     float k = floor(d / pl);                           // which dot in the bar, 0 = at the edge
     if (k >= rows) { fragColor = vec4(0.0); return; }
-    // The tip of each bar is the brightest dot.
-    float tip = (k + 1.0) / rows;
+    // Colour by height: each bar fades from nearly transparent at the window edge to solid at its
+    // tip, and taller bars (the peaks) are stronger than short ones.
+    float tip = (k + 1.0) / rows;                       // 1 at the tip of the bar
+    float strength = clamp(0.3 + 0.7 * (rows - 1.0) / 4.0, 0.0, 1.0);
     power = clamp(power * (0.55 + 0.45 * tip), 0.0, 1.0);
+    float tint = clamp(pow(tip, 1.2) * (0.35 + 0.65 * strength) * 1.15, 0.0, 1.0);
+    float opacity = mix(0.15, 1.0, pow(tip, 1.4)) * mix(0.5, 1.0, strength);
 
     float r = pl * (0.25 + 0.17 * pow(power, 0.6));
     float dist = length(p - c);
@@ -104,7 +108,7 @@ void main() {
     float dotCov = 1.0 - smoothstep(r - aa, r + aa, dist);
     float halo = 0.13 * power * power * (1.0 - smoothstep(0.0, 2.0 * r, dist));
 
-    vec4 col = mix(idle, accent, power);
-    float a = clamp((dotCov + halo) * col.a, 0.0, 1.0) * fade * qt_Opacity;
+    vec4 col = mix(idle, accent, tint);
+    float a = clamp((dotCov + halo) * col.a * opacity, 0.0, 1.0) * fade * qt_Opacity;
     fragColor = vec4(col.rgb * a, a);
 }
