@@ -59,16 +59,24 @@ chmod +x "$FAKE/hex"
 call useHex "$FAKE/hex" >/dev/null
 call start >/dev/null
 if wait_phase dictating 500; then pass "start shows the ring and follows hex status to dictating"; else fail "start did not reach dictating (phase: $(phase))"; fi
-if [ "$(call status | jq -r '.monitor')" != "" ]; then pass "the ring is placed on a monitor"; else fail "no monitor for the ring (is a window focused?)"; fi
-if [ "$(hyprctl layers -j | jq '[.. | objects | select(.namespace? == "hex-dotwave")] | length')" -ge 1 ]; then
+layers() { hyprctl layers -j | jq '[.. | objects | select(.namespace? == "hex-dotwave")] | length'; }
+wait_for() {  # wait_for <ms> <command...>: poll until the command succeeds
+  local deadline=$(( $(date +%s%3N) + $1 )); shift
+  while [ "$(date +%s%3N)" -lt "$deadline" ]; do "$@" && return 0; sleep 0.05; done
+  return 1
+}
+has_monitor() { [ -n "$(call status | jq -r '.monitor // empty')" ]; }
+layer_mapped() { [ "$(layers)" -ge 1 ]; }
+layer_gone() { [ "$(layers)" -eq 0 ]; }
+if wait_for 1000 has_monitor; then pass "the ring is placed on a monitor"; else fail "no monitor for the ring (is a window focused?)"; fi
+if wait_for 1000 layer_mapped; then
   pass "the hex-dotwave layer is mapped"
 else
   fail "no hex-dotwave layer while showing"
 fi
 call cancel >/dev/null
 if wait_phase hidden 400; then pass "cancel hides the ring within 400 ms"; else fail "cancel did not hide the ring (phase: $(phase))"; fi
-sleep 0.3
-if [ "$(hyprctl layers -j | jq '[.. | objects | select(.namespace? == "hex-dotwave")] | length')" -eq 0 ]; then
+if wait_for 600 layer_gone; then
   pass "the hex-dotwave layer is unmapped after hiding"
 else
   fail "hex-dotwave layer still mapped after hiding"
