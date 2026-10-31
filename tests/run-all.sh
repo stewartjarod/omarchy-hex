@@ -97,6 +97,10 @@ else
   echo "skipped: run tests/fetch-marketplace.sh once (needs network) and commit your work; CI always runs it"
 fi
 
+# ------------------------------------------------------------------ shader
+echo "== shader compiles with the uniforms DotRing.qml binds"
+tests/shader.test.sh || status=1
+
 # ------------------------------------------------------------------ node
 echo "== node --test tests/*.test.js"
 if node --test tests/*.test.js > "$TMP/node.out" 2>&1; then
