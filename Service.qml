@@ -120,9 +120,22 @@ Item {
     return out
   }
 
-  function updateGeometry() {
+  // The focused window's Hyprland data. `activeToplevel` stays empty after a shell restart until focus
+  // next changes, so fall back to the toplevel Hyprland ranks first in focus history.
+  function focusedIpc() {
     var top = Hyprland.activeToplevel
     var o = top ? top.lastIpcObject : null
+    if (o && o.at && o.size) return o
+    var values = Hyprland.toplevels.values
+    for (var i = 0; i < values.length; i++) {
+      var c = values[i].lastIpcObject
+      if (c && c.focusHistoryID === 0 && c.at && c.size) return c
+    }
+    return null
+  }
+
+  function updateGeometry() {
+    var o = focusedIpc()
     if (!o || !o.at || !o.size) { rect = null; win = null; monitorName = ""; return }
     var w = { x: o.at[0], y: o.at[1], w: o.size[0], h: o.size[1], fullscreen: (o.fullscreen || 0) > 0 }
     var mons = monitorList()
