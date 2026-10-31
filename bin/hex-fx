@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# hex-fx: run a Hex dictation command and tell the stewartjarod.hex shell plugin, which rings the
+# focused window with a dot wave while Hex dictates (that window is where the text will land).
+#
+#   hex-fx start|stop|toggle|cancel
+#
+# Bind it in place of `hex dictation …`, for example in ~/.config/hypr/bindings.lua:
+#   o.bind("F9", "Start dictation", "hex-fx start")
+#   o.bind("F9", "Stop dictation", "hex-fx stop", { release = true })
+#   o.bind("SUPER + CTRL + X", "Toggle dictation", "hex-fx toggle")
+#
+# Dictation never depends on the plugin: `omarchy-shell -q` is best effort, and the exit status is
+# Hex's.
+set -u
+
+notify() { omarchy-shell -q stewartjarod.hex "$1" >/dev/null 2>&1 || true; }
+state() { hex status 2>/dev/null | jq -r '.desktop.activity.state // ""' 2>/dev/null; }
+ring() { omarchy-shell stewartjarod.hex status 2>/dev/null | jq -r '.phase // ""' 2>/dev/null; }
+
+case "${1:-}" in
+  start | stop | cancel)
+    hex dictation "$1"
+    status=$?
+    [ $status -eq 0 ] && notify "$1"
+    exit $status
+    ;;
+  toggle)
+    # A toggle while Hex is dictating is a stop. Hex reports "dictating" 0.4-1.5 s after a start, so
+    # a ring that is already up (armed or dictating) also means this toggle stops.
+    signal=start
+    if [ "$(state)" = dictating ]; then
+      signal=stop
+    else
+      case $(ring) in armed | dictating) signal=stop ;; esac
+    fi
+    hex dictation toggle
+    status=$?
+    [ $status -eq 0 ] && notify "$signal"
+    exit $status
+    ;;
+  *)
+    echo "usage: hex-fx start|stop|toggle|cancel" >&2
+    exit 2
+    ;;
+esac

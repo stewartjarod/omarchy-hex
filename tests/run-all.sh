@@ -100,6 +100,8 @@ fi
 # ------------------------------------------------------------------ shader
 echo "== shader compiles with the uniforms DotRing.qml binds"
 tests/shader.test.sh || status=1
+echo "== bin/hex-fx signals the plugin"
+tests/hex-fx.test.sh || status=1
 
 # ------------------------------------------------------------------ node
 echo "== node --test tests/*.test.js"
