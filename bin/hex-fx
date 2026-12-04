@@ -2,19 +2,28 @@
 # hex-fx: run a Hex dictation command and tell the stewartjarod.hex shell plugin, which rings the
 # focused window with a dot wave while Hex dictates (that window is where the text will land).
 #
-#   hex-fx start|stop|toggle|cancel
+#   hex-fx start|stop|toggle|cancel|press|release
 #
 # Bind it in place of `hex dictation …`, for example in ~/.config/hypr/bindings.lua:
 #   o.bind("F9", "Start dictation", "hex-fx start")
 #   o.bind("F9", "Stop dictation", "hex-fx stop", { release = true })
 #   o.bind("SUPER + CTRL + X", "Toggle dictation", "hex-fx toggle")
+#   o.bind("CTRL + SPACE", "Dictate (hold, or tap to lock)", "hex-fx press")
+#   o.bind("CTRL + SPACE", "Stop held dictation", "hex-fx release", { release = true })
 #
 # Dictation never depends on the plugin: `omarchy-shell -q` is best effort, and the exit status is
 # Hex's.
 set -u
 
 notify() { omarchy-shell -q stewartjarod.hex "$1" >/dev/null 2>&1 || true; }
-state() { hex status 2>/dev/null | jq -r '.desktop.activity.state // ""' 2>/dev/null; }
+# "dictating" | "listening" | "". Hex 3.0.0 prints desktop.activity.state; dev builds need --json and
+# report a recording dictation as capture.recording == "dictation".
+state() {
+  { hex status --json 2>/dev/null || hex status 2>/dev/null; } | jq -r '
+    if .desktop.activity.state then .desktop.activity.state
+    elif .capture then (if .capture.recording == "dictation" then "dictating" else "listening" end)
+    else "" end' 2>/dev/null
+}
 ring() { omarchy-shell stewartjarod.hex status 2>/dev/null | jq -r '.phase // ""' 2>/dev/null; }
 
 case "${1:-}" in
@@ -38,8 +47,29 @@ case "${1:-}" in
     [ $status -eq 0 ] && notify "$signal"
     exit $status
     ;;
+  press)
+    # Hold-to-talk that degrades to a toggle, for chords like CTRL+SPACE. Hyprland drops a chord's
+    # release bind when the modifier lifts first, so a stop must never depend on the release alone:
+    # a press while dictating stops, a release after a hold (>= 500 ms) stops, and a quick tap
+    # leaves dictation running until the next press.
+    mark="${XDG_RUNTIME_DIR:-/tmp}/hex-fx.press"
+    if [ "$(state)" = dictating ] || case $(ring) in armed | dictating) true ;; *) false ;; esac; then
+      echo stopped >"$mark"
+      exec "$0" stop
+    fi
+    date +%s%3N >"$mark"
+    exec "$0" start
+    ;;
+  release)
+    mark="${XDG_RUNTIME_DIR:-/tmp}/hex-fx.press"
+    started=$(cat "$mark" 2>/dev/null || echo stopped)
+    rm -f "$mark"
+    case $started in '' | *[!0-9]*) exit 0 ;; esac
+    [ $(($(date +%s%3N) - started)) -ge 500 ] && exec "$0" stop
+    exit 0
+    ;;
   *)
-    echo "usage: hex-fx start|stop|toggle|cancel" >&2
+    echo "usage: hex-fx start|stop|toggle|cancel|press|release" >&2
     exit 2
     ;;
 esac

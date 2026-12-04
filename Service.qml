@@ -58,20 +58,13 @@ Item {
 
   Process {
     id: statusProc
-    // `timeout`: a hung `hex status` must not keep the poller busy forever.
-    command: ["timeout", "1", root.hexBin, "status"]
+    // `timeout`: a hung `hex status` must not keep the poller busy forever. Dev builds print JSON
+    // only with --json; 3.0.0 rejects the flag and prints JSON by default.
+    command: ["sh", "-c", "timeout 1 \"$0\" status --json 2>/dev/null || timeout 1 \"$0\" status", root.hexBin]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
-        var s = null
-        try {
-          var parsed = JSON.parse(text)
-          s = parsed && parsed.desktop && parsed.desktop.activity ? parsed.desktop.activity.state : null
-          if (s === undefined) s = null
-        } catch (e) {
-          s = null
-        }
-        root.send({ type: "status", state: s })
+        root.send({ type: "status", state: Model.statusState(text) })
       }
     }
     onExited: (code) => { if (code !== 0) root.send({ type: "status", state: null }) }

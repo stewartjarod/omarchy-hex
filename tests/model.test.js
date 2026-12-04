@@ -187,3 +187,14 @@ test("focusedClient: the active toplevel when known, else history 0 on a visible
   assert.equal(M.focusedClient(null, [a, b], [101, 201]), null)
   assert.equal(M.focusedClient({}, [], [101]), null)
 })
+
+test("statusState reads both hex status schemas", () => {
+  assert.equal(M.statusState('{"desktop":{"activity":{"state":"dictating"}}}'), "dictating")
+  assert.equal(M.statusState('{"desktop":{"activity":{"state":"listening"}}}'), "listening")
+  assert.equal(M.statusState('{"version":4,"capture":{"state":"recording","recording":"dictation"}}'), "dictating")
+  assert.equal(M.statusState('{"version":4,"capture":{"state":"idle","recording":null}}'), "listening")
+  assert.equal(M.statusState('{"version":4,"capture":{"state":"recording","recording":"annotate"}}'), "listening")
+  assert.equal(M.statusState("Hex 0.0.0-dev-377 (pid 1)"), null)
+  assert.equal(M.statusState(""), null)
+  assert.equal(M.statusState("{}"), null)
+})

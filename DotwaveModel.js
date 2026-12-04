@@ -120,6 +120,18 @@ function pickMonitor(win, monitors) {
   return ""
 }
 
+// `hex status` JSON → "dictating" | "listening" | null. Hex 3.0.0 (stable) prints
+// desktop.activity.state. Dev builds print a versioned reply (`hex status --json`, version 4) whose
+// capture.recording is "dictation" while a dictation records.
+function statusState(text) {
+  var p
+  try { p = JSON.parse(text) } catch (e) { return null }
+  if (!p || typeof p !== "object") return null
+  if (p.desktop && p.desktop.activity && typeof p.desktop.activity.state === "string") return p.desktop.activity.state
+  if (p.capture && typeof p.capture === "object") return p.capture.recording === "dictation" ? "dictating" : "listening"
+  return null
+}
+
 if (typeof module !== "undefined") {
-  module.exports = { initial, step, visible, mode, envelope, ringRect, winInRing, isFullscreen, focusedClient, pickMonitor, FADE_OUT_MS }
+  module.exports = { initial, step, visible, mode, envelope, ringRect, winInRing, isFullscreen, focusedClient, pickMonitor, statusState, FADE_OUT_MS }
 }
