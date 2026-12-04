@@ -1,5 +1,7 @@
 # Hex dot wave
 
+![The dot wave ringing a window while Hex dictates, then the transcript landing](docs/dot-wave.gif)
+
 While [Hex](https://github.com/anomalyco/hex) is dictating, the window it will type into gets a ring of
 Braille-grid dots that waves with your voice, so you always know where the text will land. The ring
 follows focus, fades into a soft pulse while Hex transcribes, and disappears once the text is pasted.
