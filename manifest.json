@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "stewartjarod.hex",
   "name": "Hex dot wave",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "author": "stewartjarod",
   "license": "MIT",
   "description": "While Hex is dictating, ring the window it will type into with a Braille-dot wave that follows your voice.",
