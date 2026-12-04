@@ -9,8 +9,23 @@ Requires Omarchy 4.0.4 or newer (`OMARCHY_MIN_VERSION`).
 ## Requirements
 
 - [Hex](https://anoma.ly/hex/) for Linux, with `hex` on your `PATH`.
-- `bin/hex-fx` from this repo, bound to your dictation keys in place of `hex dictation …`: it runs
-  the Hex command and tells this plugin to show or hide the ring.
+- `bin/hex-fx` (in the plugin folder), bound to your dictation keys in place of `hex dictation …`: it
+  runs the Hex command and tells this plugin to show or hide the ring. `jq` is used to read `hex status`.
+- Hyprland (the ring finds the focused window through it).
+
+## Bind your dictation keys
+
+After enabling the plugin, point your binds at the wrapper, for example in `~/.config/hypr/bindings.lua`:
+
+```lua
+local fx = os.getenv("HOME") .. "/.config/omarchy/plugins/stewartjarod.hex/bin/hex-fx"
+o.bind("F9", "Start dictation", fx .. " start")
+o.bind("F9", "Stop dictation", fx .. " stop", { release = true })
+o.bind("SUPER + CTRL + X", "Toggle dictation", fx .. " toggle")
+```
+
+`hex-fx press` and `hex-fx release` give a hold-to-talk key that a quick tap turns into a toggle.
+Dictation never depends on the plugin: if the shell is not running, Hex still dictates.
 
 ## Install
 
@@ -30,12 +45,14 @@ omarchy plugin remove stewartjarod.hex
 
 | What | Where | Notes |
 |---|---|---|
-| Plugin state | `~/.local/state/hex/` | Created mode 0700, files 0600. Nothing is stored in the plugin directory. |
+| Hold-or-tap marker | `$XDG_RUNTIME_DIR/hex-fx.press` | Written by `hex-fx press`, removed on release; gone at logout. |
 
 ## Privacy
 
-State what the plugin reads, what leaves the machine and where it goes, and that credentials are never
-written to files, command lines or logs. (The marketplace reviews this; keep it accurate.)
+The plugin reads `hex status` (whether Hex is dictating), the default microphone's level from PipeWire
+(to move the dots) and the focused window's position from Hyprland (to place the ring). Nothing is
+recorded, stored or sent anywhere, and the plugin makes no network requests. It keeps no credentials
+and writes only the marker file listed above.
 
 ## Development
 
@@ -46,13 +63,3 @@ scripts/release.sh      # cut a release from Conventional Commits
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
-
-## Before you publish (delete this list when done)
-
-- [x] Replace the example widget, setting and `ExampleModel.js`
-- [ ] Add a `preview.png` screenshot (use sample data; it shows your desktop otherwise)
-- [ ] Check it under a light AND a dark theme, and a square and a rounded one
-- [ ] Fill `barWidget.category` and `description` in `manifest.json`
-- [ ] `tests/fetch-marketplace.sh`, then `tests/run-all.sh`: aim for marketplace outcome `passed` (see AGENTS.md)
-- [ ] List dependencies in a Requirements section (the marketplace checklist asks for it)
-- [ ] `git remote add origin ...`, push, then `scripts/release.sh` for 0.1.0

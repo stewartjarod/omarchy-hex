@@ -12,5 +12,6 @@
   "entryPoints": {
     "service": "Service.qml"
   },
-  "keepLoaded": true
+  "keepLoaded": true,
+  "homepage": "https://github.com/stewartjarod/omarchy-hex"
 }
