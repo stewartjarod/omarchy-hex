@@ -13,10 +13,10 @@ Item {
   id: root
 
   // ---- outputs read by DotRing.qml -----------------------------------------
-  property var state: Model.initial()
-  readonly property bool shown: Model.visible(state) && state.phase !== "finishing"
-  readonly property bool loaded: Model.visible(state)   // keeps the overlay through the fade-out
-  readonly property int mode: Model.mode(state)
+  property var ringState: Model.initial()
+  readonly property bool shown: Model.visible(ringState) && ringState.phase !== "finishing"
+  readonly property bool loaded: Model.visible(ringState)   // keeps the overlay through the fade-out
+  readonly property int mode: Model.mode(ringState)
   property real level: 0
   property var rect: null          // monitor-local {x, y, w, h} or null (the focused window, clamped)
   property var win: null           // the window inside rect: {x, y, w, h}
@@ -27,17 +27,17 @@ Item {
   readonly property string hexBin: hexOverride !== "" ? hexOverride : "hex"
 
   function now() { return Date.now() }
-  function send(event) { state = Model.step(state, event, now()) }
+  function send(event) { ringState = Model.step(ringState, event, now()) }
 
   // ---- IPC --------------------------------------------------------------------
   IpcHandler {
     target: "stewartjarod.hex"
     function ping(): string { return "ok" }
-    function start(): string { root.send({ type: "start" }); root.updateGeometry(); return root.state.phase }
-    function stop(): string { root.send({ type: "stop" }); return root.state.phase }
-    function cancel(): string { root.send({ type: "cancel" }); return root.state.phase }
+    function start(): string { root.send({ type: "start" }); root.updateGeometry(); return root.ringState.phase }
+    function stop(): string { root.send({ type: "stop" }); return root.ringState.phase }
+    function cancel(): string { root.send({ type: "cancel" }); return root.ringState.phase }
     function status(): string {
-      return JSON.stringify({ phase: root.state.phase, mode: root.mode, level: root.level,
+      return JSON.stringify({ phase: root.ringState.phase, mode: root.mode, level: root.level,
                               monitor: root.monitorName, rect: root.rect })
     }
     function useHex(path: string): string { root.hexOverride = path; return root.hexBin }
@@ -51,7 +51,7 @@ Item {
     triggeredOnStart: true
     onTriggered: {
       root.send({ type: "tick" })
-      if (root.state.phase !== "hidden" && root.state.phase !== "finishing" && !statusProc.running)
+      if (root.ringState.phase !== "hidden" && root.ringState.phase !== "finishing" && !statusProc.running)
         statusProc.running = true
     }
   }
