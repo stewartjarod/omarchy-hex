@@ -22,14 +22,12 @@ Item {
   property var win: null           // the window inside rect: {x, y, w, h}
   property string monitorName: ""
 
-  // ---- hex binary: `useHex(path)` swaps it for tests ------------------------
-  property string hexOverride: ""
-  readonly property string hexBin: hexOverride !== "" ? hexOverride : "hex"
-
   function now() { return Date.now() }
   function send(event) { ringState = Model.step(ringState, event, now()) }
 
   // ---- IPC --------------------------------------------------------------------
+  // Any program running as the user can call these, so they take no arguments: a caller can show or
+  // hide the ring, never choose what the service runs.
   IpcHandler {
     target: "stewartjarod.hex"
     function ping(): string { return "ok" }
@@ -40,7 +38,6 @@ Item {
       return JSON.stringify({ phase: root.ringState.phase, mode: root.mode, level: root.level,
                               monitor: root.monitorName, rect: root.rect })
     }
-    function useHex(path: string): string { root.hexOverride = path; return root.hexBin }
   }
 
   // ---- follow `hex status` while visible -----------------------------------------
@@ -58,9 +55,7 @@ Item {
 
   Process {
     id: statusProc
-    // `timeout`: a hung `hex status` must not keep the poller busy forever. Dev builds print JSON
-    // only with --json; 3.0.0 rejects the flag and prints JSON by default.
-    command: ["sh", "-c", "timeout 1 \"$0\" status --json 2>/dev/null || timeout 1 \"$0\" status", root.hexBin]
+    command: Model.statusCommand()
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {

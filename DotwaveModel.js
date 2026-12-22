@@ -120,10 +120,23 @@ function pickMonitor(win, monitors) {
   return ""
 }
 
+// The command that asks Hex for its state: always `hex` from the shell's PATH, never a program named by
+// a caller. Dev builds print JSON only with --json; 3.0.0 rejects the flag and prints JSON by default.
+// Bounded in time (each attempt gets 1 s, then a kill 0.2 s later for a hex that ignores SIGTERM) and in
+// size (one byte over the limit, so statusState can tell a reply that was cut). pipefail: `head` must not
+// hide a failed hex.
+var STATUS_MAX_BYTES = 65536    // a real reply is about 2 KB
+function statusCommand() {
+  return ["bash", "-o", "pipefail", "-c",
+    "{ timeout -k 0.2 1 hex status --json || timeout -k 0.2 1 hex status; } 2>/dev/null | head -c " + (STATUS_MAX_BYTES + 1)]
+}
+
 // `hex status` JSON → "dictating" | "listening" | null. Hex 3.0.0 (stable) prints
 // desktop.activity.state. Dev builds print a versioned reply (`hex status --json`, version 4) whose
-// capture.recording is "dictation" while a dictation records.
+// capture.recording is "dictation" while a dictation records. A reply over the
+// limit is no state, even when what arrived of it parses.
 function statusState(text) {
+  if (text.length > STATUS_MAX_BYTES) return null
   var p
   try { p = JSON.parse(text) } catch (e) { return null }
   if (!p || typeof p !== "object") return null
@@ -133,5 +146,5 @@ function statusState(text) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { initial, step, visible, mode, envelope, ringRect, winInRing, isFullscreen, focusedClient, pickMonitor, statusState, FADE_OUT_MS }
+  module.exports = { initial, step, visible, mode, envelope, ringRect, winInRing, isFullscreen, focusedClient, pickMonitor, statusCommand, statusState, FADE_OUT_MS }
 }
