@@ -36,8 +36,9 @@ function poll(t, body) {
   }
 }
 
+// A killed process stays as a zombie (Z) until its parent reaps it, which PID 1 in a CI container may not do.
 function alive(pid) {
-  try { process.kill(pid, 0); return true } catch (e) { return false }
+  try { return !/^\d+ \(.*\) Z/s.test(fs.readFileSync(`/proc/${pid}/stat`, "utf8")) } catch (e) { return false }
 }
 
 test("poller: reads a Hex that needs --json", (t) => {
@@ -81,6 +82,10 @@ test("poller: a hung hex that ignores SIGTERM is killed within 5 s", (t) => {
   const pids = fs.readFileSync(path.join(r.dir, "pids"), "utf8").trim().split("\n").map(Number)
   assert.equal(pids.length, 2, "both forms were tried")
   assert.deepEqual(pids.filter(alive), [])
+})
+
+test("statusState: a reply over the limit is no state, even when it parses", () => {
+  assert.equal(M.statusState(V3 + " ".repeat(LIMIT)), null)
 })
 
 test("statusState: a reply cut short is no state", () => {
