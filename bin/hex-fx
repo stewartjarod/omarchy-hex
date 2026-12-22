@@ -17,14 +17,26 @@ set -u
 
 notify() { omarchy-shell -q stewartjarod.hex "$1" >/dev/null 2>&1 || true; }
 # "dictating" | "listening" | "". Hex 3.0.0 prints desktop.activity.state; dev builds need --json and
-# report a recording dictation as capture.recording == "dictation".
+# report a recording dictation as capture.recording == "dictation". Reads at most 64 KiB (a real reply is
+# about 2 KB); JSON cut off there does not parse, so it is no state.
 state() {
-  { hex status --json 2>/dev/null || hex status 2>/dev/null; } | jq -r '
+  { hex status --json 2>/dev/null || hex status 2>/dev/null; } | head -c 65536 | jq -r '
     if .desktop.activity.state then .desktop.activity.state
     elif .capture then (if .capture.recording == "dictation" then "dictating" else "listening" end)
     else "" end' 2>/dev/null
 }
 ring() { omarchy-shell stewartjarod.hex status 2>/dev/null | jq -r '.phase // ""' 2>/dev/null; }
+
+# The hold-or-tap marker lives only in a runtime directory the user owns. Without one there is no marker:
+# a hold then acts like a tap (the next press stops), and dictation still works.
+marker() {
+  local dir=${XDG_RUNTIME_DIR:-}
+  [ -n "$dir" ] && [ -d "$dir" ] && [ -O "$dir" ] && printf '%s/hex-fx.press\n' "$dir"
+}
+mark_press() {  # mark_press <start time in ms | stopped>: best effort, never in the way of dictation
+  local mark
+  mark=$(marker) && { echo "$1" >"$mark"; } 2>/dev/null
+}
 
 case "${1:-}" in
   start | stop | cancel)
@@ -52,16 +64,15 @@ case "${1:-}" in
     # release bind when the modifier lifts first, so a stop must never depend on the release alone:
     # a press while dictating stops, a release after a hold (>= 500 ms) stops, and a quick tap
     # leaves dictation running until the next press.
-    mark="${XDG_RUNTIME_DIR:-/tmp}/hex-fx.press"
     if [ "$(state)" = dictating ] || case $(ring) in armed | dictating) true ;; *) false ;; esac; then
-      echo stopped >"$mark"
+      mark_press stopped
       exec "$0" stop
     fi
-    date +%s%3N >"$mark"
+    mark_press "$(date +%s%3N)"
     exec "$0" start
     ;;
   release)
-    mark="${XDG_RUNTIME_DIR:-/tmp}/hex-fx.press"
+    mark=$(marker) || exit 0
     started=$(cat "$mark" 2>/dev/null || echo stopped)
     rm -f "$mark"
     case $started in '' | *[!0-9]*) exit 0 ;; esac
