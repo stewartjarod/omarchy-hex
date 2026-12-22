@@ -49,6 +49,9 @@ omarchy plugin remove stewartjarod.hex
 |---|---|---|
 | Hold-or-tap marker | `$XDG_RUNTIME_DIR/hex-fx.press` | Written by `hex-fx press`, removed on release; gone at logout. |
 
+If `$XDG_RUNTIME_DIR` is unset, missing or not owned by you, no marker is written anywhere. Dictation still
+works, but a hold acts like a tap: releasing the key does not stop it, the next press does.
+
 ## Privacy
 
 The plugin reads `hex status` (whether Hex is dictating), the default microphone's level from PipeWire

@@ -6,6 +6,17 @@ All notable changes to this plugin are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Without a runtime directory you own (`$XDG_RUNTIME_DIR`), `hex-fx press` keeps no hold marker: a hold
+  acts like a tap and the next press stops. It used to fall back to a file in `/tmp`.
+
+### Removed
+- The `useHex` IPC function. The ring always follows `hex` from your `PATH`.
+
+### Fixed
+- `hex status` is read up to 64 KiB, and one that hangs and ignores the first signal is killed, so a
+  misbehaving Hex hides the ring instead of holding up the shell.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added
